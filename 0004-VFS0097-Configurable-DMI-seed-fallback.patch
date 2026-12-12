@@ -1,0 +1,93 @@
+--- a/vfs0090.c
++++ b/vfs0090.c
+@@ -58,6 +58,7 @@
+ #define VFS_EC_CURVE_NAME "prime256v1"
+ #define VFS_EC_COORD_SIZE 0x20
+ #define VFS_SIGN_MAX_ATTEMPTS 1000
++#define VFS_CUSTOM_SEED_FILE "/etc/libfprint/vfs009x-seed"
+ 
+ /* The main driver structure */
+ struct _FpiDeviceVfs0090
+@@ -106,6 +107,7 @@
+ {
+   unsigned char *main_seed;
+   unsigned int   main_seed_length;
++  guint          fallback_stage;
+   unsigned char  pubkey[VFS_PUBLIC_KEY_SIZE];
+   unsigned char  ecdsa_private_key[VFS_ECDSA_PRIVATE_KEY_SIZE];
+   unsigned char  masterkey_aes[VFS_MASTER_KEY_SIZE];
+@@ -637,6 +639,39 @@
+   fclose (name_file);
+ }
+ 
++static gboolean
++load_custom_seed (VfsInit *vinit, const char *path)
++{
++  g_autofree gchar *contents = NULL;
++  g_auto(GStrv) lines = NULL;
++  gsize name_len, serial_len;
++
++  if (!g_file_get_contents (path, &contents, NULL, NULL))
++    return FALSE;
++
++  lines = g_strsplit (contents, "\n", 3);
++  if (!lines || !lines[0] || !lines[1])
++    return FALSE;
++
++  g_strchomp (lines[0]);
++  g_strchomp (lines[1]);
++
++  if (lines[0][0] == '\0' || lines[1][0] == '\0')
++    return FALSE;
++
++  name_len = strlen (lines[0]);
++  serial_len = strlen (lines[1]);
++
++  g_clear_pointer (&vinit->main_seed, g_free);
++  vinit->main_seed_length = name_len + serial_len + 2;
++  vinit->main_seed = g_malloc0 (vinit->main_seed_length);
++
++  memcpy (vinit->main_seed, lines[0], name_len + 1);
++  memcpy (vinit->main_seed + name_len + 1, lines[1], serial_len + 1);
++
++  return TRUE;
++}
++
+ #define usb_operation(func, dev, error_ptr) usb_operation_perform (STRINGIZE (func), func, dev, error_ptr)
+ static gboolean
+ usb_operation_perform (const char *op, gboolean ret, FpDevice *dev, GError **error)
+@@ -1623,20 +1658,30 @@
+         {
+           fpi_ssm_next_state (ssm);
+         }
+-      else if (memcmp (TEST_SEED, vinit->main_seed, vinit->main_seed_length) != 0)
++      else if (vinit->fallback_stage == 0)
+         {
++          vinit->fallback_stage = 1;
+           fp_info ("Failed using system seed for ECDSA key generation, "
+-                   "trying with a VirtualBox one");
++                   "trying legacy VirtualBox seed");
+ 
+           g_clear_pointer (&vinit->main_seed, g_free);
+-          vinit->main_seed = g_malloc (sizeof (TEST_SEED));
+-          memcpy (vinit->main_seed, TEST_SEED, sizeof (TEST_SEED));
++          vinit->main_seed = g_memdup2 (TEST_SEED, sizeof (TEST_SEED));
+           vinit->main_seed_length = sizeof (TEST_SEED);
+ 
+           fpi_ssm_jump_to_state (ssm, INIT_STATE_MASTER_KEY);
+         }
++      else if (vinit->fallback_stage == 1 &&
++               load_custom_seed (vinit, VFS_CUSTOM_SEED_FILE))
++        {
++          vinit->fallback_stage = 2;
++          fp_info ("Trying custom DMI seed from %s", VFS_CUSTOM_SEED_FILE);
++
++          fpi_ssm_jump_to_state (ssm, INIT_STATE_MASTER_KEY);
++        }
+       else
+         {
++          fp_warn ("ECDSA key generation failed for host DMI, legacy VirtualBox seed, "
++                   "and %s (if present)", VFS_CUSTOM_SEED_FILE);
+           error = fpi_device_error_new_msg (FP_DEVICE_ERROR_PROTO,
+                                             "Initialization failed at state %d, "
+                                             "ECDSA key generation",

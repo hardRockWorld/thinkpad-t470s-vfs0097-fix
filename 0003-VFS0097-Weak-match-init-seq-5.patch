@@ -1,0 +1,12 @@
+diff --git i/vfs0090.h w/vfs0090.h
+index f3c2072..eaeefd2 100644
+--- i/vfs0090.h
++++ w/vfs0090.h
+@@ -355,6 +355,7 @@ static const VfsDataExchange INIT_SEQUENCES[] = {
+     .rsp_length = 2,
+   },
+   {
++    .weak_match = TRUE,
+     .msg = INIT_SEQUENCE_MSG5,
+     .msg_length = G_N_ELEMENTS (INIT_SEQUENCE_MSG5),
+     .rsp = INIT_SEQUENCE_RSP5,

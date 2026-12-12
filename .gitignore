@@ -1,0 +1,10 @@
+# makepkg artifacts
+src/
+pkg/
+libfprint/
+*.pkg.tar.zst
+*.pkg.tar.zst.sig
+*.tar.gz
+*.tar.xz
+*.tar.zst
+*.log
