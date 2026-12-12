@@ -1,6 +1,6 @@
 # ThinkPad T470s (`138a:0097`) Fingerprint Reader Fix for Arch / Omarchy Linux
 
-Patched `libfprint-vfs009x-git` (`PKGBUILD` + patches + helper scripts) for the **Validity Sensors, Inc. (`138a:0097`)** fingerprint reader found on Lenovo ThinkPad T470s (`20JTS3G200`) and similar ThinkPads when initialized and enrolled via Windows (including a **VirtualBox 7.x Windows 10 VM**).
+Patched `libfprint-vfs009x-git` (`PKGBUILD` + patches + helper scripts) for the **Validity Sensors, Inc. (`138a:0097`)** fingerprint reader found on Lenovo ThinkPad T470s (`20JTSxxxxx`) and similar ThinkPads when initialized and enrolled via Windows (including a **VirtualBox 7.x Windows 10 VM**).
 
 ## Why This Repo Exists
 
